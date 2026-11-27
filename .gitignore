@@ -1,0 +1,14 @@
+# Nada personal ni pesado entra en el repositorio del kit
+lab.env
+*.env.tmp
+*.qcow2
+*.iso
+*.part
+*.tar.gz
+*.tar.zst
+sha256sum-amd64.txt
+install.sh
+base-limpia/
+evidencias*/
+*.txt
+!SHA256SUMS
