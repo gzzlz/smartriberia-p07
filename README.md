@@ -1,7 +1,7 @@
 # SmartRiberIA - infraestructura reproducible (P07)
 
 Regla: lo único que cambia entre grupos es `grupos/gN.env`. Todo lo demás es común.
-G2 y G3 solo ejecutan versiones etiquetadas (`p07-h01`, ...). Nada se arregla a mano:
+G2 y G3 solo ejecutan versiones etiquetadas (`p07-h01`, `p07-h02`, `p07-h03`, ...). Nada se arregla a mano:
 se corrige aquí, se etiqueta y se vuelve a ejecutar.
 
 ## Estructura
@@ -19,6 +19,12 @@ se corrige aquí, se etiqueta y se vuelve a ejecutar.
 | `vm/preparar-nodo.sh` | Hito 02: módulos, sysctl y networkd para RKE2 + Cilium |
 | `vm/instalar-rke2.sh` | Hito 02: genera config.yaml según el rol e instala RKE2 (con --dry-run) |
 | `vm/comprobar-hito02.sh` | Hito 02: comprobación y evidencia del primer servidor |
+| `host/token-cifrar.sh` | Hito 03: cifra el token del grupo (AES-256) para repartirlo sin enseñarlo; el piloto dicta la contraseña en voz alta |
+| `host/token-importar.sh` | Hito 03: descifra el token recibido y lo instala solo si su huella coincide con `TOKEN_HUELLA` del grupo |
+| `host/listo-para-unirse.sh` | Hito 03: en un solo comando comprueba versión, token y artefactos y envía todo a la VM del puesto |
+| `host/guardar-snapshot.sh` | Hito 03: snapshot de etcd de cp1 copiado fuera de la VM, más el token de recuperación (600, fuera de Git) |
+| `vm/comprobar-red.sh` | Hito 03: ping, nombres y puertos hacia el resto del grupo, antes y después de unirse |
+| `vm/comprobar-hito03.sh` | Hito 03: inventario, etcd, Cilium, un pod por nodo y petición por Service/DNS entre PCs; consciente del paso |
 | `host/crear-vm.sh` | Copia independiente del disco + semilla cloud-init + `virt-install` |
 
 ## Fuera del repositorio (en `~/smartriberia/`)
@@ -36,3 +42,8 @@ bash host/crear-red-mgmt.sh
 bash host/crear-vm.sh <N> <puesto> --dry-run   # revisar
 bash host/crear-vm.sh <N> <puesto>             # crear
 ```
+
+## Hito 03 (ampliar el clúster)
+`AUSENTES` en `grupos/gN.env` lista los puestos que aún no participan (G1: `w2`); todos los scripts los saltan.
+`TOKEN_HUELLA` es la huella (no el token) con la que se verifica el token de cada grupo.
+Orden: cp2 → cp3 → w1 → w3 (→ w2 cuando se incorpore). Tras cada nodo: `vm/comprobar-hito03.sh <g> cp1 <paso>`.

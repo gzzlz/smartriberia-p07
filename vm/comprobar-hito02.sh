@@ -60,7 +60,7 @@ comprobar "CoreDNS Running" "" bash -c "awk '\$2 ~ /coredns/ && \$2 !~ /autoscal
 
 seccion "4. Cilium"
 comprobar "DaemonSet cilium con todos sus pods listos" "kubectl -n kube-system get ds cilium" \
-  bash -c "[[ \$(${K[*]} -n kube-system get ds cilium -o jsonpath='{.status.numberReady}/{.status.desiredNumberScheduled}') =~ ^([1-9][0-9]*)/\\1\$ ]]"
+  bash -c "r=\$(${K[*]} -n kube-system get ds cilium -o jsonpath='{.status.numberReady}/{.status.desiredNumberScheduled}'); [[ \"\${r%/*}\" -ge 1 && \"\${r%/*}\" == \"\${r#*/}\" ]]"
 ST="$("${K[@]}" -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status --brief 2>&1 || true)"
 if [[ "$ST" == OK* ]]; then ok "cilium-dbg status: OK"; else ko "cilium-dbg status: $(head -1 <<<"$ST")" "kubectl -n kube-system exec ds/cilium -- cilium-dbg status"; fi
 CC="$("${K[@]}" -n kube-system get cm cilium-config -o json 2>/dev/null || true)"

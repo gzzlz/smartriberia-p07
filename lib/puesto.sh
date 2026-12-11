@@ -1,6 +1,6 @@
 # lib/puesto.sh - ÚNICA regla que deriva la identidad de un puesto.
 # Requiere: comun.env y gN.env cargados, y PUESTO definido.
-# Define: X, NOMBRE, IP, MAC_LAN, MAC_MGMT, MGMT_VM_IP, ROL, SERVIDOR_REG_IP, TLS_SAN
+# Define: PRESENTES, presente(), X, NOMBRE, IP, MAC_LAN, MAC_MGMT, MGMT_VM_IP, ROL, SERVIDOR_REG_IP, TLS_SAN
 
 # ip_de <puesto>: IP de aula de otro puesto del mismo grupo
 ip_de() { local q x=""; for q in $PUESTOS; do [[ "${q%%:*}" == "$1" ]] && x="${q##*:}"; done; echo "${RED_PREFIJO}.$((IP_BASE + x))"; }
@@ -24,3 +24,8 @@ for r in ${ROLES:-}; do
   [[ "$rr" == server* ]] && TLS_SAN+="g${GRUPO}-${n} $(ip_de "$n") "
 done
 SERVIDOR_REG_IP=""; [[ -n "$SERVIDOR_REG" ]] && SERVIDOR_REG_IP="$(ip_de "${SERVIDOR_REG#g${GRUPO}-}")"
+
+# H03: puestos que participan (PUESTOS menos AUSENTES) y consulta
+PRESENTES=""; for q in $PUESTOS; do n="${q%%:*}"; [[ " ${AUSENTES:-} " == *" $n "* ]] || PRESENTES+="$n "; done
+PRESENTES="${PRESENTES% }"
+presente() { [[ " $PRESENTES " == *" $1 "* ]]; }

@@ -11,7 +11,8 @@ sistema_pendiente() {
   local d r a p=""
   for d in $SISTEMA_DS; do
     r="$("${K[@]}" -n kube-system get ds "$d" -o jsonpath='{.status.numberReady}/{.status.desiredNumberScheduled}' </dev/null 2>/dev/null || true)"
-    [[ "$r" =~ ^([1-9][0-9]*)/\1$ ]] || p+="ds/$d($r) "
+    # "listos/deseados": iguales y mayores que 0 (comparación aritmética, sin retroreferencias de regex)
+    [[ "${r%/*}" =~ ^[1-9][0-9]*$ && "${r%/*}" == "${r#*/}" ]] || p+="ds/$d($r) "
   done
   for d in $SISTEMA_DEPLOY; do
     a="$("${K[@]}" -n kube-system get deploy "$d" -o jsonpath='{.status.availableReplicas}' </dev/null 2>/dev/null || true)"

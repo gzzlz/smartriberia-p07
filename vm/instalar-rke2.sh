@@ -36,8 +36,27 @@ comprobar "SHA-256 de los artefactos" "Repite host/enviar-a-vm.sh" bash -c \
 comprobar "Token del grupo (~/.smartriberia/token)" "El piloto lo genera (host/crear-token.sh) y se envía con host/enviar-a-vm.sh" \
   bash -c "grep -qxE '[0-9a-f]{64}' '$TOKEN_F'"
 if [[ "$ROL" != server-init ]]; then
-  comprobar "Servidor de registro $SERVIDOR_REG_IP:9345 accesible" "¿Está instalado y en marcha RKE2 en $SERVIDOR_REG?" \
+  # El endpoint debe ser el del GRUPO correcto: el nombre resuelve a la IP esperada y el token es el del grupo.
+  RES="$(getent hosts "$SERVIDOR_REG" | awk '{print $1}' | head -1 || true)"
+  if [[ "$RES" == "$SERVIDOR_REG_IP" ]]; then ok "$SERVIDOR_REG resuelve a $RES (el servidor de tu grupo)"
+  else ko "$SERVIDOR_REG resuelve a '${RES:-nada}' (esperado $SERVIDOR_REG_IP)" "Revisa /etc/hosts: ¿grupo equivocado?"; fi
+  if [[ -n "${TOKEN_HUELLA:-}" ]]; then
+    comprobar "Huella del token = la de G$GRUPO ($TOKEN_HUELLA)" "Token de otro grupo o corrupto: repite host/token-importar.sh y host/listo-para-unirse.sh" \
+      bash -c "[[ \$(sha256sum '$TOKEN_F' | cut -c1-12) == '$TOKEN_HUELLA' ]]"
+  fi
+  comprobar "$PUESTO no figura como ausente en grupos/g$GRUPO.env" "Este puesto aún no participa" bash -c "[[ ' ${AUSENTES:-} ' != *' $PUESTO '* ]]"
+  comprobar "Ping al servidor $SERVIDOR_REG_IP" "Sin red de aula hasta cp1: revisa vm/comprobar-red.sh" ping -c2 -W2 "$SERVIDOR_REG_IP"
+  comprobar "Servidor de registro $SERVIDOR_REG_IP:9345 accesible" "¿Está en marcha RKE2 en $SERVIDOR_REG? (cp1: systemctl is-active rke2-server)" \
     timeout 3 bash -c "</dev/tcp/$SERVIDOR_REG_IP/9345"
+  comprobar "API $SERVIDOR_REG_IP:6443 accesible" "El API de cp1 no responde a tu VM" timeout 3 bash -c "</dev/tcp/$SERVIDOR_REG_IP/6443"
+  CA="$(curl -sk -m 5 "https://$SERVIDOR_REG_IP:9345/cacerts" 2>/dev/null || true)"
+  if grep -q 'BEGIN CERTIFICATE' <<<"$CA"; then
+    FP="$(openssl x509 -noout -fingerprint -sha256 <<<"$CA" 2>/dev/null | cut -d= -f2 | cut -c1-23 || true)"
+    ok "El servidor de registro entrega su CA (huella ${FP:-?}…)"
+    info "Todos los nodos del grupo deben ver la MISMA huella de CA; anótala para compararla"
+  else
+    aviso "No se pudo leer /cacerts de $SERVIDOR_REG" "No es bloqueante si el puerto 9345 responde"
+  fi
 fi
 YA=no
 if systemctl list-unit-files "rke2-$TIPO.service" >/dev/null 2>&1 && [[ -e /usr/local/bin/rke2 ]]; then YA=si; fi
@@ -143,6 +162,20 @@ if sudo timeout 900 systemctl start "rke2-$TIPO.service"; then ok "rke2-$TIPO ar
 else ko "rke2-$TIPO no arrancó" "sudo journalctl -u rke2-$TIPO --no-pager | tail -50"; resumen || true; exit 1; fi
 comprobar "rke2-$TIPO activo" "" systemctl is-active --quiet "rke2-$TIPO"
 
+if [[ "$TIPO" == agent ]]; then
+  seccion "5. El agente se une y recibe Cilium (lo despliega Kubernetes, no esta VM)"
+  CRI=(sudo env CONTAINER_RUNTIME_ENDPOINT=unix:///run/k3s/containerd/containerd.sock /var/lib/rancher/rke2/bin/crictl)
+  info "Esperando a que el contenedor cilium-agent esté en marcha en este nodo (máx. 10 min)…"
+  LIM=$(( $(date +%s) + 600 )); VISTO=no
+  while (( $(date +%s) < LIM )); do
+    if "${CRI[@]}" ps 2>/dev/null | grep -q 'cilium-agent.*Running'; then VISTO=si; break; fi
+    sleep 5
+  done
+  if [[ "$VISTO" == si ]]; then ok "cilium-agent en marcha en $NOMBRE"
+  else aviso "No se vio cilium-agent con crictl en 10 min" "Compruébalo desde cp1: kubectl -n kube-system get pods -o wide | grep $NOMBRE"; fi
+  info "El estado definitivo (Ready, Cilium, CoreDNS) se comprueba DESDE cp1: bash ~/repo/vm/comprobar-hito03.sh $GRUPO cp1 <paso>"
+fi
+
 if [[ "$TIPO" == server ]]; then
   seccion "5. kubectl para el usuario $USER"
   install -d -m 0700 "$HOME/.kube"
@@ -159,4 +192,9 @@ if [[ "$TIPO" == server ]]; then
   else ko "Componentes sin terminar: $PENDIENTE" "kubectl -n kube-system get pods"; fi
 fi
 
-if resumen; then info "Siguiente: ${C_N}bash ~/repo/vm/comprobar-hito02.sh $GRUPO $PUESTO${C_0}"; else exit 1; fi
+if resumen; then
+  case "$ROL" in
+    server-init) info "Siguiente: ${C_N}bash ~/repo/vm/comprobar-hito02.sh $GRUPO $PUESTO${C_0}" ;;
+    *)           info "Siguiente: ${C_N}bash ~/repo/vm/comprobar-red.sh $GRUPO $PUESTO --despues${C_0} y avisa a cp1 para que compruebe el paso" ;;
+  esac
+else exit 1; fi

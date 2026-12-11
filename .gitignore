@@ -4,3 +4,6 @@ secreto.env
 *.qcow2
 *.iso
 evidencias/
+*.enc
+backups/
+*.secreto
