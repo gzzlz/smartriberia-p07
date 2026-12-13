@@ -25,6 +25,10 @@ se corrige aquí, se etiqueta y se vuelve a ejecutar.
 | `host/guardar-snapshot.sh` | Hito 03: snapshot de etcd de cp1 copiado fuera de la VM, más el token de recuperación (600, fuera de Git) |
 | `vm/comprobar-red.sh` | Hito 03: ping, nombres y puertos hacia el resto del grupo, antes y después de unirse |
 | `vm/comprobar-hito03.sh` | Hito 03: inventario, etcd, Cilium, un pod por nodo y petición por Service/DNS entre PCs; consciente del paso |
+| `host/kit-h04.sh` | Hito 04: extrae el kit del profesor (sin `unzip`), lo revisa contra el enunciado y lo deja en `~/h04` de cp1 con SHA-256 verificado |
+| `host/vm-parada.sh` | Hito 04: apagado ORDENADO y arranque de la VM acordada (solo w1), con confirmación y marcas T0 en UTC |
+| `vm/h04.sh` | Hito 04: una fase por paso (previo, desplegar, cliente, borrar, reserva, vigilar, recuperar, evidencias, limpiar, estado) |
+| `lib/h04.py` | Hito 04: interpreta el JSON de kubectl, valida el kit y resume las peticiones por tramos |
 | `host/crear-vm.sh` | Copia independiente del disco + semilla cloud-init + `virt-install` |
 
 ## Fuera del repositorio (en `~/smartriberia/`)
@@ -47,3 +51,14 @@ bash host/crear-vm.sh <N> <puesto>             # crear
 `AUSENTES` en `grupos/gN.env` lista los puestos que aún no participan (G1: `w2`); todos los scripts los saltan.
 `TOKEN_HUELLA` es la huella (no el token) con la que se verifica el token de cada grupo.
 Orden: cp2 → cp3 → w1 → w3 (→ w2 cuando se incorpore). Tras cada nodo: `vm/comprobar-hito03.sh <g> cp1 <paso>`.
+
+## Hito 04 (aplicación distribuida y recuperación)
+Parte de los seis nodos (`AUSENTES=""`; g1-w2 se incorporó con `p07-h03.1`). Todo se ejecuta desde cp1 salvo el kit y la parada:
+```
+bash host/kit-h04.sh 1 ~/Descargas/SmartRiberIA_P07_Hito04_Kit.zip      # HOST de cp1
+bash ~/repo/vm/h04.sh 1 previo|desplegar|cliente|borrar|reserva        # VM cp1, en orden
+bash ~/repo/vm/h04.sh 1 vigilar                                         # VM cp1, durante la parada
+bash host/vm-parada.sh 1 w1 parar   ...   bash host/vm-parada.sh 1 w1 arrancar   # HOST de w1
+bash ~/repo/vm/h04.sh 1 recuperar|evidencias|limpiar                    # VM cp1
+```
+Evidencias en `~/evidencias/h04/` de cp1 (cronología común en `cronologia.txt`, todo en UTC).
