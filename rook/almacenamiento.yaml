@@ -1,0 +1,39 @@
+# SmartRiberIA H05 · pool y StorageClass (basados en deploy/examples/csi/rbd/storageclass.yaml de Rook v1.21.4)
+# Cambios respecto al ejemplo: nombres propios, reclaimPolicy Retain y volumeBindingMode Immediate (enunciado).
+apiVersion: ceph.rook.io/v1
+kind: CephBlockPool
+metadata:
+  name: datos-rbd
+  namespace: rook-ceph
+spec:
+  failureDomain: host          # cada copia en un host distinto
+  replicated:
+    size: 3                    # tres copias de cada objeto (min_size efectivo de Ceph para size 3: 2)
+    requireSafeReplicaSize: true
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: smartriberia-rbd
+provisioner: rook-ceph.rbd.csi.ceph.com
+parameters:
+  clusterID: rook-ceph
+  pool: datos-rbd
+  imageFormat: "2"
+  imageFeatures: layering
+  csi.storage.k8s.io/provisioner-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/provisioner-secret-namespace: rook-ceph
+  csi.storage.k8s.io/controller-expand-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/controller-expand-secret-namespace: rook-ceph
+  csi.storage.k8s.io/controller-publish-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/controller-publish-secret-namespace: rook-ceph
+  csi.storage.k8s.io/node-stage-secret-name: rook-csi-rbd-node
+  csi.storage.k8s.io/node-stage-secret-namespace: rook-ceph
+  csi.storage.k8s.io/controller-modify-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/controller-modify-secret-namespace: rook-ceph
+  csi.storage.k8s.io/node-publish-secret-name: rook-csi-rbd-node
+  csi.storage.k8s.io/node-publish-secret-namespace: rook-ceph
+  csi.storage.k8s.io/fstype: ext4
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
