@@ -1,0 +1,93 @@
+# SmartRiberIA P07 · Hito 04 · KIT PROPIO del grupo G1 (equivalente al del enunciado; el profesor no lo facilitó)
+# Web sin datos persistentes: 3 réplicas, una por nodo, que responden con el pod y el nodo que atienden.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: p07-h04
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-plantilla
+  namespace: p07-h04
+data:
+  # La imagen oficial de nginx sustituye ${POD_NAME} y ${NODE_NAME} al arrancar (envsubst de /etc/nginx/templates)
+  default.conf.template: |
+    server {
+      listen 80;
+      default_type text/plain;
+      location / {
+        return 200 "pod=${POD_NAME} nodo=${NODE_NAME}\n";
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: p07-h04
+  labels:
+    app: h04-web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: h04-web
+  template:
+    metadata:
+      labels:
+        app: h04-web
+    spec:
+      nodeSelector:
+        smartriberia/h04-web: "true"          # solo nodos habilitados como destino
+      affinity:
+        podAntiAffinity:                       # nunca dos réplicas en el mismo nodo
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: h04-web
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: web
+          image: docker.io/library/nginx:1.28-alpine
+          ports:
+            - containerPort: 80
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 2
+            failureThreshold: 2
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 64Mi}
+          volumeMounts:
+            - name: plantilla
+              mountPath: /etc/nginx/templates
+              readOnly: true
+      volumes:
+        - name: plantilla
+          configMap:
+            name: web-plantilla
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: p07-h04
+spec:
+  type: ClusterIP
+  selector:
+    app: h04-web
+  ports:
+    - port: 80
+      targetPort: 80

@@ -1,0 +1,25 @@
+# SmartRiberIA P07 · Hito 04 · KIT PROPIO del grupo G1. Cliente fijado a cp1 (__CP1__ se sustituye por g1-cp1).
+# Cada ~2 s pide http://web/ (DNS del Service) y escribe: <hora UTC> pod=<pod> nodo=<nodo>   o   <hora UTC> ERROR
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cliente
+  namespace: p07-h04
+spec:
+  nodeName: __CP1__
+  restartPolicy: Always
+  containers:
+    - name: cliente
+      image: docker.io/library/busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          while true; do
+            t=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            if r=$(wget -qO- -T 2 http://web/ 2>/dev/null) && [ -n "$r" ]; then echo "$t $r"; else echo "$t ERROR sin respuesta de http://web/"; fi
+            sleep 2
+          done
+      resources:
+        requests: {cpu: 10m, memory: 8Mi}
+        limits: {cpu: 100m, memory: 32Mi}

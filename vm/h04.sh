@@ -73,7 +73,7 @@ seis_nodos() {   # exactamente los seis del grupo, todos Ready
 kit_ok() {   # valida el kit del profesor contra el enunciado
   local f e m
   for f in h04-web.yaml h04-cliente.yaml; do
-    [[ -s "$KIT/$f" ]] && ok "Kit: $KIT/$f" || ko "Falta $KIT/$f" "En el HOST de cp1: bash host/kit-h04.sh $GRUPO ~/Descargas/SmartRiberIA_P07_Hito04_Kit.zip"
+    [[ -s "$KIT/$f" ]] && ok "Kit: $KIT/$f" || ko "Falta $KIT/$f" "En el HOST de cp1: bash host/kit-h04.sh $GRUPO   (kit propio del repositorio)"
   done
   parar_si_ko
   IMG_WEB=""; IMG_CLI=""
