@@ -136,7 +136,8 @@ case "$NSRV" in
   2) info "2 miembros de etcd: ambos son necesarios (quórum = 2). No apagues ningún servidor" ;;
   *) info "$NSRV miembros de etcd: el quórum son 2; tolera la caída de 1 (esta prueba NO se hace en este hito)" ;;
 esac
-etcdctl() { "${K[@]}" -n kube-system exec "etcd-$NOMBRE" -- sh -c "ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/var/lib/rancher/rke2/server/tls/etcd/server-ca.crt --cert=/var/lib/rancher/rke2/server/tls/etcd/server-client.crt --key=/var/lib/rancher/rke2/server/tls/etcd/server-client.key $*" </dev/null 2>&1; }
+# La imagen de etcd de RKE2 no trae shell: etcdctl se invoca directamente (comprobado en g1-cp1 el 2026-12-15)
+etcdctl() { local C=/var/lib/rancher/rke2/server/tls/etcd; "${K[@]}" -n kube-system exec "etcd-$NOMBRE" -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=$C/server-ca.crt --cert=$C/server-client.crt --key=$C/server-client.key "$@" </dev/null 2>&1; }
 ML="$(etcdctl member list -w table || true)"
 if grep -q 'started' <<<"$ML"; then
   bloque "etcd: member list" <<<"$ML"
